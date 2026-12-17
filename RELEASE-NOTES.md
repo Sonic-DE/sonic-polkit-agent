@@ -2,6 +2,10 @@
 
 The SonicDE password prompt that appears when an app needs administrator permission to make a system change.
 
+## Unreleased
+
+- When a SonicDE settings page stops waiting for the password prompt, the prompt now closes and the change is not made, instead of staying open where it could still be answered later.
+
 ## 6.8.2 (2026-11-10)
 
 - Now presents itself with SonicDE names and identity throughout the desktop.

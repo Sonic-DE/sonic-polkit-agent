@@ -15,6 +15,11 @@
 
 class QuickAuthDialog;
 
+namespace Sonic::Ipc {
+class Connection;
+class Server;
+}
+
 using namespace PolkitQt1::Agent;
 
 class PolicyKitListener : public Listener
@@ -59,6 +64,8 @@ private:
     PolkitQt1::Agent::AsyncResult *m_result;
     QString m_cookie;
     PolkitQt1::Identity m_selectedUser;
+    qint64 m_subjectPid = -1;
+    Sonic::Ipc::Server* m_ipcServer = nullptr;
 
     QHash<QString /*action*/, QString /*window handle*/> m_windowHandles;
     QHash<QString /*action*/, QString /*activation token*/> m_activationTokens;
@@ -71,6 +78,7 @@ private Q_SLOTS:
 private:
     void handleParentWindow(const QString &action, const QString &handle);
     void handleWaylandActivation(const QString &action, const QString &token);
+    void handleIpcFrame(Sonic::Ipc::Connection* connection, quint32 type);
 };
 
 #endif

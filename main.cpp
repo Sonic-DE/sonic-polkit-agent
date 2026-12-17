@@ -13,6 +13,8 @@
 #include <KLocalizedString>
 // PolkitQt1
 #include <PolkitQt1/Subject>
+// Sonic
+#include <Sonic/Logging/Logging>
 // Qt
 #include <QApplication>
 #include <QDebug>
@@ -37,6 +39,8 @@ int main(int argc, char *argv[])
     procctl(P_PID, getpid(), PROC_TRACE_CTL, &mode);
 #endif
     KCrash::setFlags(KCrash::AutoRestart);
+
+    Sonic::Logging::install();
 
     QApplication app(argc, argv);
     app.setQuitOnLastWindowClosed(false);

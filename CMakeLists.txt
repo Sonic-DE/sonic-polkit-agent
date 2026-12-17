@@ -61,6 +61,8 @@ add_feature_info("prctl/procctl tracing control"
 configure_file (config.h.cmake ${CMAKE_CURRENT_BINARY_DIR}/config.h)
 
 find_package(PolkitQt6-1 REQUIRED 0.103.0)
+find_package(SonicIpc ${KF6_MIN_VERSION} REQUIRED)
+find_package(SonicLogging ${KF6_MIN_VERSION} REQUIRED)
 ecm_set_disabled_deprecation_versions(QT 6.8.1
     KF 6.12.0
 )
@@ -92,11 +94,14 @@ target_link_libraries(polkit-kde-authentication-agent-1
     Qt::Quick
     Qt::Widgets
     PolkitQt6-1::Agent
+    Sonic::Ipc
+    Sonic::Logging
 )
 
 configure_file(polkit-kde-authentication-agent-1.desktop.cmake ${CMAKE_BINARY_DIR}/polkit-kde-authentication-agent-1.desktop)
 
 install(TARGETS polkit-kde-authentication-agent-1 DESTINATION ${KDE_INSTALL_LIBEXECDIR})
+install(FILES PolkitAgentIpc.h DESTINATION ${KDE_INSTALL_INCLUDEDIR}/SonicPolkitAgent)
 
 install(FILES ${CMAKE_BINARY_DIR}/polkit-kde-authentication-agent-1.desktop DESTINATION ${KDE_INSTALL_AUTOSTARTDIR})
 install(FILES ${CMAKE_BINARY_DIR}/polkit-kde-authentication-agent-1.desktop DESTINATION ${KDE_INSTALL_APPDIR} RENAME org.kde.polkit-kde-authentication-agent-1.desktop)

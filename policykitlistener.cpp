@@ -20,10 +20,19 @@
 #include <PolkitQt1/Identity>
 #include <PolkitQt1/Subject>
 
+#include <Sonic/Ipc/Connection>
+#include <Sonic/Ipc/Server>
+#include <Sonic/Logging/Log>
+
 #include "IdentitiesModel.h"
+#include "PolkitAgentIpc.h"
 #include "QuickAuthDialog.h"
 #include "policykitlistener.h"
 #include "polkit1authagentadaptor.h"
+
+SONIC_LOGGING_COMPONENT("org.sonicde.polkit-agent")
+
+namespace Protocol = Sonic::PolkitAgentIpc;
 
 PolicyKitListener::PolicyKitListener(QObject *parent)
     : Listener(parent)
@@ -37,6 +46,21 @@ PolicyKitListener::PolicyKitListener(QObject *parent)
                                                       QDBusConnection::ExportScriptableSlots | QDBusConnection::ExportScriptableProperties
                                                           | QDBusConnection::ExportAdaptors)) {
         qWarning() << "Could not initiate DBus helper!";
+    }
+
+    const QString ipcPath = Protocol::socketPath();
+    if (ipcPath.isEmpty()) {
+        sonicWarning() << "No safe location for the agent socket; programs can't cancel their prompts";
+    } else {
+        m_ipcServer = new Sonic::Ipc::Server(this);
+        connect(m_ipcServer, &Sonic::Ipc::Server::newConnection, this, [this](Sonic::Ipc::Connection* connection) {
+            connect(connection, &Sonic::Ipc::Connection::frameReceived, this, [this, connection](quint32 type, const QByteArray&) {
+                handleIpcFrame(connection, type);
+            });
+        });
+        if (!m_ipcServer->listen(ipcPath, Sonic::Ipc::Server::Access::User, Protocol::ProtocolVersion, Protocol::MaxPayload)) {
+            sonicWarning() << "Can't listen on" << ipcPath << ":" << m_ipcServer->errorString();
+        }
     }
 
     qmlRegisterType<IdentitiesModel>("org.kde.polkitkde", 1, 0, "IdentitiesModel");
@@ -103,6 +127,11 @@ void PolicyKitListener::initiateAuthentication(const QString &actionId,
     m_cookie = cookie;
     m_result = result;
     m_session.clear();
+    bool pidOk = false;
+    m_subjectPid = details.lookup(QStringLiteral("polkit.subject-pid")).toLongLong(&pidOk);
+    if (!pidOk) {
+        m_subjectPid = -1;
+    }
 
     m_inProgress = true;
 
@@ -210,8 +239,28 @@ void PolicyKitListener::finishObtainPrivilege()
     }
 
     m_inProgress = false;
+    m_subjectPid = -1;
 
     qDebug() << "Finish obtain authorization:" << m_gainedAuthorization;
+}
+
+void PolicyKitListener::handleIpcFrame(Sonic::Ipc::Connection* connection, quint32 type)
+{
+    if (type != Protocol::CancelAuthentication) {
+        sonicWarning() << "Unknown message" << type << "on the agent socket";
+        return;
+    }
+
+    // Only the process the prompt is about may cancel it.
+    const auto peer = connection->peerCredentials();
+    if (!m_inProgress || m_dialog.isNull() || !peer || peer->pid <= 0 || peer->pid != m_subjectPid) {
+        connection->send(Protocol::NothingToCancel, {});
+        return;
+    }
+
+    sonicInfo() << "Cancelling the prompt: process" << peer->pid << "stopped waiting for it";
+    dialogCanceled();
+    connection->send(Protocol::Cancelled, {});
 }
 
 bool PolicyKitListener::initiateAuthenticationFinish()
